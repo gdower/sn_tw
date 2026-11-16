@@ -1,0 +1,155 @@
+/*
+ * Browse nomenclature: two columns instead of three. The navigation tree and
+ * the summary/validation/annotation panels share the left column, leaving the
+ * rest of the width for the history. Active only while the "stack panels"
+ * option is on (class set on <html> by content.js).
+ */
+
+html.sn-stack #browse-nomenclature #show {
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+}
+
+html.sn-stack #browse-nomenclature #show > .nav-column {
+  grid-column: 1;
+  grid-row: 1;
+  max-height: none;
+}
+
+html.sn-stack #browse-nomenclature #show > #third-column {
+  grid-column: 1;
+  grid-row: 2;
+  width: 400px;
+  max-width: 400px;
+}
+
+html.sn-stack #browse-nomenclature #show > .panel.full_width {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
+}
+
+/* The tree scrolls with the page so it does not cover the panels below it. */
+html.sn-stack #browse-nomenclature #show .nav-column .nav-column {
+  position: static !important;
+  max-height: 45vh !important;
+  overflow-y: auto;
+}
+
+html.sn-stack #browse-nomenclature #show .panel-taxonomy-tree {
+  min-height: 0;
+}
+
+/* Navigation tree and panels to the right of the history. */
+html.sn-right.sn-stack #browse-nomenclature #show {
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+html.sn-right.sn-stack #browse-nomenclature #show > .nav-column,
+html.sn-right.sn-stack #browse-nomenclature #show > #third-column {
+  grid-column: 2;
+}
+
+html.sn-right.sn-stack #browse-nomenclature #show > .panel.full_width {
+  grid-column: 1;
+}
+
+html.sn-right:not(.sn-stack) #browse-nomenclature #show > .nav-column {
+  order: 3;
+}
+
+/* Navigation tree and panels hidden; the history takes the full width. */
+html.sn-collapsed #browse-nomenclature #show > .nav-column,
+html.sn-collapsed #browse-nomenclature #show > #third-column {
+  display: none;
+}
+
+html.sn-collapsed.sn-stack #browse-nomenclature #show {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html.sn-collapsed.sn-stack #browse-nomenclature #show > .panel.full_width {
+  grid-column: 1;
+}
+
+html:not(.sn-active) .sn-button {
+  display: none;
+}
+
+.sn-button {
+  margin: 0 8px;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#sn-collapse {
+  margin-left: auto;
+}
+
+html:not(.sn-collapsed) #sn-expand {
+  display: none;
+}
+
+/* Breadcrumbs, moved above the name by content.js. */
+#sn-breadcrumbs {
+  padding: 6px 12px 0;
+  font-size: 0.85em;
+}
+
+#sn-breadcrumbs .breadcrumb_list {
+  justify-content: center;
+}
+
+html:not(.sn-crumbs) #sn-breadcrumbs {
+  display: none;
+}
+
+/*
+ * ScaleNet pane (built by content.js). The page is narrowed by the pane's
+ * width so the two sit side by side.
+ */
+#sn-pane {
+  all: initial;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sn-pane-width, 640px);
+  z-index: 2147483000;
+}
+
+html.sn-pane-right #sn-pane {
+  left: auto;
+  right: 0;
+}
+
+html:not(.sn-pane-left):not(.sn-pane-right) #sn-pane {
+  display: none;
+}
+
+html.sn-pane-left {
+  margin-left: var(--sn-pane-width, 640px) !important;
+}
+
+html.sn-pane-right {
+  margin-right: var(--sn-pane-width, 640px) !important;
+}
+
+/* TaxonWorks' fixed full-width header keeps clear of the pane. */
+html.sn-pane-left .fixed_header_bar {
+  left: var(--sn-pane-width, 640px);
+  width: calc(100% - var(--sn-pane-width, 640px));
+}
+
+html.sn-pane-right .fixed_header_bar {
+  width: calc(100% - var(--sn-pane-width, 640px));
+}

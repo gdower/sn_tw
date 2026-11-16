@@ -1,0 +1,34 @@
+{
+  "manifest_version": 2,
+  "name": "ScaleNet side-by-side",
+  "version": "0.7.0",
+  "description": "Shows the ScaleNet catalogue page beside the TaxonWorks record being viewed and compares their nomenclatural histories.",
+  "browser_specific_settings": {
+    "gecko": { "id": "scalenet-side-by-side@local" }
+  },
+  "permissions": [
+    "storage",
+    "webRequest",
+    "webRequestBlocking",
+    "*://scalenet.info/*",
+    "*://*.scalenet.info/*"
+  ],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["https://*.taxonworks.org/*", "http://localhost/*"],
+      "js": ["compare.js", "content.js"],
+      "css": ["taxonworks.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://scalenet.info/*", "*://*.scalenet.info/*"],
+      "js": ["scalenet.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Show or hide the ScaleNet pane"
+  }
+}
