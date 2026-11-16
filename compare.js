@@ -33,6 +33,11 @@ function parseRow(row, source) {
   return { source, name, rest, label, ...citationOf(rest, source) };
 }
 
+// TaxonWorks marks misspellings with "[sic]"; ScaleNet does not.
+function comparable(name) {
+  return name.replace(/\s*\[sic\]/g, '').trim();
+}
+
 function compareHistories(scalenetRows, taxonworksRows) {
   const groups = new Map();
   const rows = [
@@ -48,10 +53,10 @@ function compareHistories(scalenetRows, taxonworksRows) {
 
   const result = [...groups.values()];
   for (const group of result) {
-    const twNames = new Set(group.tw.map((row) => row.name));
+    const twNames = new Set(group.tw.map((row) => comparable(row.name)));
     if (!group.tw.length) group.status = 'sn-only';
     else if (!group.sn.length) group.status = 'tw-only';
-    else if (group.sn.some((row) => !twNames.has(row.name))) group.status = 'differs';
+    else if (group.sn.some((row) => !twNames.has(comparable(row.name)))) group.status = 'differs';
     else group.status = 'ok';
   }
 

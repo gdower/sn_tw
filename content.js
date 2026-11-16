@@ -17,7 +17,7 @@
   // stack             - right-hand panels go under the navigation tree
   // right             - navigation tree and panels sit to the right of the history
   // collapsed         - navigation tree and panels are hidden
-  // crumbs            - breadcrumbs shown above the name instead of being hidden
+  // crumbs            - breadcrumbs shown (above the name when compact) instead of hidden
   // pane              - ScaleNet pane shown
   // paneRight         - ScaleNet pane on the right of the page instead of the left
   // paneWidth         - width of the pane in pixels
@@ -25,6 +25,7 @@
   // compareHeight     - height of the compare panel in pixels
   // hideRelationships - leave taxon name relationship rows out of the comparison
   // align             - line the ScaleNet history up with the TaxonWorks history
+  // compact           - Browse nomenclature buttons and search moved out of their bar
   const settings = {
     stack: true,
     right: true,
@@ -36,7 +37,8 @@
     compare: false,
     compareHeight: 260,
     hideRelationships: true,
-    align: true
+    align: true,
+    compact: true
   };
 
   let shown = null; // ScaleNet URL currently displayed
@@ -47,6 +49,7 @@
   let lastSeen;
   let lastTarget;
   let timer = null;
+  let settingsLoaded = false;
 
   // --- Reading the TaxonWorks page -------------------------------------------
 
@@ -233,7 +236,8 @@
         <button id="toggle-compare" type="button" title="Show ScaleNet and TaxonWorks history rows matched by citation">compare</button>
         <label title="Put the right-hand TaxonWorks panels under the navigation tree"><input type="checkbox" data-setting="stack"> stack panels</label>
         <label title="Put the TaxonWorks navigation tree and panels to the right of the history"><input type="checkbox" data-setting="right"> panels right</label>
-        <label title="Show the TaxonWorks breadcrumbs above the name (hidden when off)"><input type="checkbox" data-setting="crumbs"> breadcrumbs</label>
+        <label title="Show the TaxonWorks breadcrumbs (above the name when the header is compact)"><input type="checkbox" data-setting="crumbs"> breadcrumbs</label>
+        <label title="Move the TaxonWorks buttons into the page header and the search box into the Navigate panel"><input type="checkbox" data-setting="compact"> compact header</label>
         <label title="Put this ScaleNet pane on the right of the page"><input type="checkbox" data-setting="paneRight"> pane right</label>
         <label title="Move the ScaleNet page so its first history row lines up with the TaxonWorks history"><input type="checkbox" data-setting="align"> align history</label>
         <a id="reload" href="#">reload</a>
@@ -431,6 +435,7 @@
     classes.toggle('sn-right', settings.right);
     classes.toggle('sn-collapsed', settings.collapsed);
     classes.toggle('sn-crumbs', settings.crumbs);
+    ensureElements();
     syncPane();
     render();
     sendAlign();
@@ -447,31 +452,65 @@
     return button;
   }
 
-  // Empties the bar above the history to save vertical space: its OTU and
-  // annotation buttons go into the page header, its search box into the
-  // Navigate panel. taxonworks.css then hides the bar.
-  function compactNavbar() {
-    const navbar = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar');
-    if (!navbar) return;
+  // The breadcrumbs sit above the name when the header is compact (their bar
+  // is hidden then) and in their original place otherwise. taxonworks.css
+  // hides them unless the "breadcrumbs" option is on.
+  function placeBreadcrumbs() {
+    if (!settingsLoaded) return;
 
-    const actions = navbar.querySelector('.right_float');
-    const header = document.querySelector('#header_bar > .flex-col');
-    if (actions && header) {
-      const previous = document.getElementById('sn-actions');
-      if (previous) previous.remove();
-      actions.id = 'sn-actions';
-      header.append(actions);
+    let crumbs = document.getElementById('sn-crumb-list');
+    if (!crumbs) {
+      crumbs = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar .breadcrumb_list');
+      if (!crumbs) return;
+      crumbs.id = 'sn-crumb-list';
+      crumbs.parentElement.id = 'sn-crumbs-origin';
     }
 
-    const search = navbar.querySelector('#vue-browse-nomenclature-search');
-    const navLine = document.querySelector('#browse-nomenclature .nav-line');
-    if (search && navLine) {
-      search.classList.add('sn-search');
-      navLine.after(search);
+    let wrapper = document.getElementById('sn-breadcrumbs');
+    const name = document.getElementById('browse-nomenclature-taxon-name');
+    if (!wrapper && name) {
+      wrapper = document.createElement('div');
+      wrapper.id = 'sn-breadcrumbs';
+      name.before(wrapper);
+    }
+
+    const home = settings.compact ? wrapper : document.getElementById('sn-crumbs-origin');
+    if (home && crumbs.parentElement !== home) home.append(crumbs);
+  }
+
+  // With the "compact header" option on, empties the bar above the history to
+  // save vertical space: its OTU and annotation buttons go into the page
+  // header and its search box into the Navigate panel, and taxonworks.css
+  // hides the bar. With the option off, both are put back.
+  function compactNavbar() {
+    const navbar = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar');
+    if (!navbar || !settingsLoaded) return;
+
+    // A newly rendered page brings a new set of buttons; drop the previous one.
+    const fresh = navbar.querySelector('.right_float:not(#sn-actions)');
+    if (fresh) {
+      const stale = document.getElementById('sn-actions');
+      if (stale) stale.remove();
+      fresh.id = 'sn-actions';
+    }
+
+    const actions = document.getElementById('sn-actions');
+    const search = document.getElementById('vue-browse-nomenclature-search');
+    const bar = navbar.querySelector('.flex-separate');
+
+    if (settings.compact) {
+      const header = document.querySelector('#header_bar > .flex-col');
+      const navLine = document.querySelector('#browse-nomenclature .nav-line');
+      if (actions && header && actions.parentElement !== header) header.append(actions);
+      if (search && navLine && search.previousElementSibling !== navLine) navLine.after(search);
+    } else if (bar) {
+      const left = bar.querySelector(':scope > .middle:not(#sn-actions)');
+      if (actions && actions.parentElement !== bar) bar.append(actions);
+      if (search && left && search.parentElement !== left) left.prepend(search);
     }
 
     const emptied =
-      !navbar.querySelector('.right_float') && !navbar.querySelector('#vue-browse-nomenclature-search');
+      settings.compact && Boolean(actions) && !navbar.contains(actions) && !(search && navbar.contains(search));
     navbar.classList.toggle('sn-emptied', emptied);
   }
 
@@ -483,16 +522,7 @@
       options.before(makeButton('sn-collapse', '–', 'Hide navigation and panels', true));
     }
 
-    // Move the breadcrumbs out of the top bar to above the name;
-    // taxonworks.css hides them unless the "breadcrumbs" option is on.
-    const crumbs = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar .breadcrumb_list');
-    const name = document.getElementById('browse-nomenclature-taxon-name');
-    if (crumbs && name) {
-      const wrapper = document.createElement('div');
-      wrapper.id = 'sn-breadcrumbs';
-      wrapper.append(crumbs);
-      name.before(wrapper);
-    }
+    placeBreadcrumbs();
 
     compactNavbar();
 
@@ -506,6 +536,7 @@
 
   browser.storage.local.get(Object.keys(settings)).then((stored) => {
     Object.assign(settings, stored);
+    settingsLoaded = true;
     applySettings();
   });
 

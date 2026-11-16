@@ -99,7 +99,10 @@ html:not(.sn-collapsed) #sn-expand {
   display: none;
 }
 
-/* Breadcrumbs, moved above the name by content.js. */
+/*
+ * Breadcrumbs: hidden unless the "breadcrumbs" option is on. content.js puts
+ * them in #sn-breadcrumbs above the name when the header is compact.
+ */
 #sn-breadcrumbs {
   padding: 6px 12px 0;
   font-size: 0.85em;
@@ -109,7 +112,9 @@ html:not(.sn-collapsed) #sn-expand {
   justify-content: center;
 }
 
-html:not(.sn-crumbs) #sn-breadcrumbs {
+html:not(.sn-crumbs) #sn-crumb-list,
+html:not(.sn-crumbs) #sn-breadcrumbs,
+#sn-breadcrumbs:empty {
   display: none;
 }
 
@@ -144,12 +149,17 @@ html.sn-pane-right {
   margin-right: var(--sn-pane-width, 640px) !important;
 }
 
-/* TaxonWorks' fixed full-width header keeps clear of the pane. */
+/*
+ * TaxonWorks' fixed full-width elements (header, and the overlay that radial
+ * menus and dialogs are centred in) keep clear of the pane.
+ */
+html.sn-pane-left .modal-mask,
 html.sn-pane-left .fixed_header_bar {
   left: var(--sn-pane-width, 640px);
   width: calc(100% - var(--sn-pane-width, 640px));
 }
 
+html.sn-pane-right .modal-mask,
 html.sn-pane-right .fixed_header_bar {
   width: calc(100% - var(--sn-pane-width, 640px));
 }
@@ -160,18 +170,35 @@ html.sn-pane-right .fixed_header_bar {
 }
 
 /* Its buttons, moved into the middle of the page header. */
+/*
+ * The header grows to a second row when its contents do not fit on one (high
+ * zoom or a narrow window), so no buttons are cut off.
+ */
 #header_bar:has(#sn-actions) {
-  grid-template-columns: auto 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  height: auto;
+  min-height: 60px;
 }
 
-#sn-actions {
+#header_bar:has(#sn-actions) > * {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The buttons are drawn for a light background, so they keep one. */
+#header_bar #sn-actions {
   float: none;
-  justify-content: center;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  margin: 0 auto;
+  padding: 4px 14px;
+  border-radius: 24px;
+  background: var(--bg-color, #fff);
+  color: var(--text-color, #222);
 }
 
 /* Its search box, moved into the Navigate panel. */
-.sn-search {
+.nav-line + #vue-browse-nomenclature-search {
   padding: 8px 12px;
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "ScaleNet side-by-side",
-  "version": "0.8.0",
+  "version": "0.0.1",
   "description": "Shows the ScaleNet catalogue page beside the TaxonWorks record being viewed and compares their nomenclatural histories.",
   "browser_specific_settings": {
     "gecko": { "id": "scalenet-side-by-side@local" }
