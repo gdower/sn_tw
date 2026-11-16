@@ -447,6 +447,34 @@
     return button;
   }
 
+  // Empties the bar above the history to save vertical space: its OTU and
+  // annotation buttons go into the page header, its search box into the
+  // Navigate panel. taxonworks.css then hides the bar.
+  function compactNavbar() {
+    const navbar = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar');
+    if (!navbar) return;
+
+    const actions = navbar.querySelector('.right_float');
+    const header = document.querySelector('#header_bar > .flex-col');
+    if (actions && header) {
+      const previous = document.getElementById('sn-actions');
+      if (previous) previous.remove();
+      actions.id = 'sn-actions';
+      header.append(actions);
+    }
+
+    const search = navbar.querySelector('#vue-browse-nomenclature-search');
+    const navLine = document.querySelector('#browse-nomenclature .nav-line');
+    if (search && navLine) {
+      search.classList.add('sn-search');
+      navLine.after(search);
+    }
+
+    const emptied =
+      !navbar.querySelector('.right_float') && !navbar.querySelector('#vue-browse-nomenclature-search');
+    navbar.classList.toggle('sn-emptied', emptied);
+  }
+
   // The page body is replaced on in-page navigation, so this is re-run from
   // the mutation observer.
   function ensureElements() {
@@ -466,9 +494,11 @@
       name.before(wrapper);
     }
 
-    const navbar = document.querySelector('#browse-nomenclature .browse-nomenclature-navbar .flex-separate');
-    if (navbar && !document.getElementById('sn-expand')) {
-      navbar.append(makeButton('sn-expand', '☰ Navigate', 'Show navigation and panels', false));
+    compactNavbar();
+
+    const actions = document.getElementById('sn-actions');
+    if (actions && !document.getElementById('sn-expand')) {
+      actions.append(makeButton('sn-expand', '☰ Navigate', 'Show navigation and panels', false));
     }
   }
 

@@ -153,3 +153,25 @@ html.sn-pane-left .fixed_header_bar {
 html.sn-pane-right .fixed_header_bar {
   width: calc(100% - var(--sn-pane-width, 640px));
 }
+
+/* Bar above the history, once content.js has moved its contents elsewhere. */
+.browse-nomenclature-navbar.sn-emptied {
+  display: none;
+}
+
+/* Its buttons, moved into the middle of the page header. */
+#header_bar:has(#sn-actions) {
+  grid-template-columns: auto 1fr auto;
+}
+
+#sn-actions {
+  float: none;
+  justify-content: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Its search box, moved into the Navigate panel. */
+.sn-search {
+  padding: 8px 12px;
+}

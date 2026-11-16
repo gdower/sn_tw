@@ -26,6 +26,10 @@ browser.browserAction.onClicked.addListener(() => {
   browser.storage.local.get({ pane: true }).then(({ pane }) => browser.storage.local.set({ pane: !pane }));
 });
 
+// Lets scalenet.info be displayed in the pane's frame. Firefox only passes a
+// frame's request to this listener when the extension has host permission for
+// the page containing the frame as well, hence the TaxonWorks hosts in the
+// manifest permissions.
 browser.webRequest.onHeadersReceived.addListener(
   (details) => {
     const responseHeaders = [];
