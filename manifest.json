@@ -5,7 +5,10 @@
   "description": "Shows the ScaleNet catalogue page beside the TaxonWorks record being viewed and compares their nomenclatural histories.",
   "icons": { "48": "icons/on.svg", "96": "icons/on.svg" },
   "browser_specific_settings": {
-    "gecko": { "id": "sn_tw@gdower.github.io" }
+    "gecko": {
+      "id": "sn_tw@gdower.github.io",
+      "data_collection_permissions": { "required": ["none"] }
+    }
   },
   "permissions": [
     "storage",
