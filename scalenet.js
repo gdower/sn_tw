@@ -179,8 +179,8 @@
 
   // Reference keys written out in the text, e.g. "discovered by
   // DanzigGa2012a: 786" or "Miller1975DR": letters run straight into a year,
-  // with up to three letters after it.
-  const WRITTEN_KEY = /\b[A-Z][A-Za-z]{2,}(?:1[6-9]|20)\d{2}[A-Za-z]{0,3}(?![A-Za-z0-9])/g;
+  // with up to three letters after it. Surnames can be two letters ("Wu2007").
+  const WRITTEN_KEY = /\b[A-Z][A-Za-z]+(?:1[6-9]|20)\d{2}[A-Za-z]{0,3}(?![A-Za-z0-9])/g;
 
   function addButtonsToWrittenKeys(row) {
     const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
