@@ -67,6 +67,8 @@
   };
 
   let shown = null; // ScaleNet URL currently displayed
+  let guessed = false; // that URL was built from a name, not read from an identifier
+  let browseLookup = null; // taxon name on Browse nomenclature last looked up for a ScaleNet page
   let otuIds = []; // OTUs of the name the ScaleNet page belongs to
   let nameId = null; // that taxon name
   let lookupKey = null; // page the record was last looked up for
@@ -168,7 +170,7 @@
   // pages that do not display them.
   function remember() {
     try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify({ url: shown, otuIds, nameId }));
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ url: shown, guessed, otuIds, nameId }));
     } catch (error) {
       // Storage unavailable; the pane then only shows on Browse nomenclature.
     }
@@ -177,7 +179,7 @@
   function recall() {
     try {
       const stored = JSON.parse(sessionStorage.getItem(STORE_KEY)) || {};
-      if (typeof stored.url === 'string' && URL_PATTERN.test(stored.url)) show(stored.url);
+      if (typeof stored.url === 'string' && URL_PATTERN.test(stored.url)) show(stored.url, stored.guessed === true);
       if (Array.isArray(stored.otuIds)) otuIds = stored.otuIds.filter((id) => /^\d+$/.test(id));
       if (/^\d+$/.test(stored.nameId || '')) nameId = stored.nameId;
     } catch (error) {
@@ -185,8 +187,11 @@
     }
   }
 
-  function show(url) {
-    if (!url || url === shown) return;
+  // guess: the URL was built from a name and may not be the right page.
+  function show(url, guess = false) {
+    if (!url) return;
+    guessed = guess;
+    if (url === shown) return;
     shown = url;
     loadScaleNetHistory(url);
   }
@@ -209,6 +214,64 @@
     const match = (params.get('object_global_id') || '').match(/\/(Otu|TaxonName|Protonym|Combination|Hybrid)\/(\d+)$/);
     if (!match) return null;
     return { type: match[1] === 'Otu' ? 'Otu' : 'TaxonName', id: match[2] };
+  }
+
+  // The ScaleNet URL among a record's identifiers, or null.
+  function scaleNetUrlIn(identifiers) {
+    for (const identifier of Array.isArray(identifiers) ? identifiers : []) {
+      // Each field on its own: the pattern allows spaces, so joined fields
+      // would be read as one address.
+      const match = [identifier.identifier, identifier.cached]
+        .map((value) => (value || '').match(URL_PATTERN))
+        .find(Boolean);
+      if (match) return cleanScaleNetUrl(match[0]);
+    }
+    return null;
+  }
+
+  function nameIdentifiers(id) {
+    return getJson(`/identifiers.json?identifier_object_type[]=TaxonName&identifier_object_id[]=${id}`);
+  }
+
+  // On Browse nomenclature, for a name without a ScaleNet URL identifier
+  // (often an invalid name): the ScaleNet page of its valid name or, failing
+  // that, the page under the name itself, marked as guessed. ScaleNet finds
+  // pages by name, so the guess is not made for a name TaxonWorks has under
+  // more than one valid name (homonyms), where it could open the other's page.
+  function lookUpBrowsed(id) {
+    if (!id || id === browseLookup) return;
+    browseLookup = id;
+
+    getJson(`/taxon_names/${id}.json`)
+      .then((name) => {
+        if (browseLookup !== id) return null;
+        const validId = name.cached_valid_taxon_name_id ? String(name.cached_valid_taxon_name_id) : null;
+        const valid = validId && validId !== String(id) ? nameIdentifiers(validId).then(scaleNetUrlIn) : Promise.resolve(null);
+        return valid.then((url) => {
+          if (url) return { url, guess: false };
+          const spelling = (name.cached || '').replace(/\s*\[[^\]]*\]/g, '').trim();
+          if (!spelling) return null;
+          const query = new URLSearchParams({ per: '50' });
+          query.append('cached[]', name.cached);
+          return getJson(`/taxon_names.json?${query}`).then((list) => {
+            const validIds = new Set([validId]);
+            for (const other of Array.isArray(list) ? list : []) validIds.add(String(other.cached_valid_taxon_name_id));
+            if (validIds.size > 1) return null;
+            return { url: cleanScaleNetUrl(`https://scalenet.info/catalogue/${encodeURIComponent(spelling)}`), guess: true };
+          });
+        });
+      })
+      .then((found) => {
+        if (browseLookup !== id || !found) return;
+        show(found.url, found.guess);
+        remember();
+        syncPane();
+        render();
+        sendPosition();
+      })
+      .catch(() => {
+        if (browseLookup === id) browseLookup = null;
+      });
   }
 
   // On Browse OTU and Related data, finds the ScaleNet identifier of the
@@ -239,17 +302,8 @@
       })
       .then((identifiers) => {
         if (key !== lookupKey || !Array.isArray(identifiers)) return;
-        for (const identifier of identifiers) {
-          // Each field on its own: the pattern allows spaces, so joined
-          // fields would be read as one address.
-          const match = [identifier.identifier, identifier.cached]
-            .map((value) => (value || '').match(URL_PATTERN))
-            .find(Boolean);
-          if (match) {
-            show(cleanScaleNetUrl(match[0]));
-            break;
-          }
-        }
+        const url = scaleNetUrlIn(identifiers);
+        if (url) show(url);
         remember();
         syncPane();
         render();
@@ -280,10 +334,16 @@
 
     taxonworksRows = history;
     if (browsing) {
-      // Keep the last ScaleNet page when the name has no identifier.
-      show(url);
+      const browsedId = document.getElementById('browse-nomenclature').dataset.taxonId || null;
+      // Without an identifier, the last ScaleNet page stays until another is found.
+      if (url) {
+        browseLookup = null;
+        show(url);
+      } else {
+        lookUpBrowsed(browsedId);
+      }
       otuIds = otus;
-      nameId = document.getElementById('browse-nomenclature').dataset.taxonId || null;
+      nameId = browsedId;
       lookupKey = null;
       remember();
     }
@@ -1194,8 +1254,15 @@
       ui.frame.dataset.url = shown;
       ui.frame.src = shown;
       ui.open.href = shown;
-      ui.current.textContent = decodeURIComponent(shown.replace(/^https?:\/\/[^/]+\/catalogue\//, ''));
-      ui.current.title = shown;
+    }
+    if (visible) {
+      const label =
+        decodeURIComponent(shown.replace(/^https?:\/\/[^/]+\/catalogue\//, '')) + (guessed ? ' (guessed from the name)' : '');
+      const title = guessed
+        ? `${shown}\nNo ScaleNet identifier on this name or its valid name; the page is the one ScaleNet gives for the name.`
+        : shown;
+      if (ui.current.textContent !== label) ui.current.textContent = label;
+      if (ui.current.title !== title) ui.current.title = title;
     }
   }
 
