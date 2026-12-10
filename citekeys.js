@@ -71,9 +71,14 @@ function parseCitation(text, name) {
 // gives "Aartri"), the first two letters of each of the next two authors with
 // any particle ("van Driesche" gives "Va"), the year and the letter. About 94%
 // of ScaleNet's keys follow it; most others belong to organisations.
+// The letters of the first author's surname, without a leading particle.
+function surnameLetters(author) {
+  return lettersOf(author.replace(/^(?:[a-z]+['\u2019]?\s+|d['\u2019])+/, ''));
+}
+
 function keyPrefix(authors) {
   const [first, ...others] = authors;
-  const start = lettersOf(first.replace(/^(?:[a-z]+['\u2019]?\s+|d['\u2019])+/, '')).slice(0, 6);
+  const start = surnameLetters(first).slice(0, 6);
   const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   return capital(start) + others.slice(0, 2).map((author) => capital(lettersOf(author).slice(0, 2))).join('');
 }
@@ -97,8 +102,8 @@ function pageRanges(text) {
 // that follows it. Returns { key, status, candidates }; status is
 //   matched:   one reference on the page fits the citation;
 //   ambiguous: several fit, or the only one fits less than fully (an "et al."
-//              citation and a key without further authors); key is the
-//              likeliest and candidates lists them all;
+//              citation and a key without further authors, or other author
+//              letters); key is the likeliest and candidates lists them all;
 //   guessed:   none fits and key is the expected one.
 function findKey(citation, references) {
   const expected = expectedKey(citation).toLowerCase();
@@ -130,7 +135,15 @@ function findKey(citation, references) {
     // The further authors are not named, so only the first is checked.
     partial = !narrow((candidate) => candidate.prefix.length > start.length);
   } else if (!narrow((candidate) => candidate.key.toLowerCase() === expected)) {
-    partial = !narrow((candidate) => candidate.prefix === prefix);
+    // The first surname may be cut longer than usual ("Shiraiw" for
+    // Shiraiwa); the further authors' letters still have to fit.
+    const surname = surnameLetters(citation.authors[0]).toLowerCase();
+    const others = prefix.slice(start.length);
+    partial = !narrow((candidate) => {
+      if (!candidate.prefix.endsWith(others)) return false;
+      const own = candidate.prefix.slice(0, candidate.prefix.length - others.length);
+      return own.length >= 3 && surname.startsWith(own);
+    });
   }
   if (candidates.length > 1 && citation.page !== null) {
     narrow(inRange);
