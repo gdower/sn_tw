@@ -46,9 +46,19 @@ browser.storage.local.get({ enabled: true }).then(({ enabled }) => showState(ena
 // Lets scalenet.info be displayed in the pane's frame. Firefox only passes a
 // frame's request to this listener when the extension has host permission for
 // the page containing the frame as well, hence the TaxonWorks hosts in the
-// manifest permissions.
+// manifest permissions. The headers are also left alone unless the frame sits
+// in a TaxonWorks page, so other sites cannot frame scalenet.info.
+const TAXONWORKS_PAGE = /^(?:https:\/\/[\w.-]+\.taxonworks\.org|http:\/\/localhost:3000)\//;
+
+function inTaxonWorksPage(details) {
+  const ancestors = details.frameAncestors || [];
+  if (!ancestors.length || !TAXONWORKS_PAGE.test(ancestors[ancestors.length - 1].url)) return false;
+  return ancestors.every((ancestor) => TAXONWORKS_PAGE.test(ancestor.url) || SCALENET_URL.test(ancestor.url));
+}
+
 browser.webRequest.onHeadersReceived.addListener(
   (details) => {
+    if (!inTaxonWorksPage(details)) return {};
     const responseHeaders = [];
     for (const header of details.responseHeaders) {
       const name = header.name.toLowerCase();

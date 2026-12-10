@@ -1633,7 +1633,8 @@
     if (message.type === 'cite-request') sendCitations(message.keys);
     if (message.type === 'show-reference' && /^[\w.-]{1,60}$/.test(message.key || '')) {
       referenceKey = message.key;
-      const pages = typeof message.pages === 'string' ? message.pages.slice(0, 80) : '';
+      // Pages go on the clipboard, so only page numbers and ranges are taken.
+      const pages = typeof message.pages === 'string' && /^[\d\s,–-]{1,80}$/.test(message.pages) ? message.pages : '';
       pendingPages = pages ? { key: message.key, pages } : null;
       syncPane();
     }
