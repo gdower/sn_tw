@@ -929,6 +929,12 @@
       .row.sn { background: var(--sn); }
       .row.tw { background: var(--tw); }
       .tag { display: inline-block; width: 24px; font-size: 10px; font-weight: 700; color: var(--muted); }
+      .tag::before { content: attr(data-tag); }
+      .copy {
+        margin: 0 3px; padding: 0 2px; border: none; background: none; color: var(--muted);
+        font-size: 10px; line-height: 1; cursor: pointer; opacity: 0.5; user-select: none;
+      }
+      .copy:hover { opacity: 1; }
       .label { margin-left: 8px; font-size: 11px; color: var(--muted); }
       .name { font-style: italic; }
       mark { background: var(--mark); color: inherit; }
@@ -1208,9 +1214,39 @@
     return node;
   }
 
+  // The TW or SN tag of a row, drawn by CSS so that it is not selected or
+  // copied with the name.
+  function sourceTag(source) {
+    const tag = element('span', 'tag');
+    tag.dataset.tag = source === 'sn' ? 'SN' : 'TW';
+    return tag;
+  }
+
+  function copyIcon(text, title) {
+    const button = element('button', 'copy', '\u29C9');
+    button.type = 'button';
+    button.title = title;
+    button.addEventListener('click', () => {
+      navigator.clipboard.writeText(text).then(
+        () => {
+          button.textContent = '\u2713';
+          setTimeout(() => (button.textContent = '\u29C9'), 1000);
+        },
+        () => {}
+      );
+    });
+    return button;
+  }
+
+  // The authorship at the start of the text after a name, e.g. " Signoret,
+  // 1869" in " Signoret, 1869: 851." or " (Comstock, 1881)": up to the first
+  // year, with a closing parenthesis. A year letter ("1897i") is shown but
+  // not copied. Rows citing a later use ("; Cockerell 1896b: 334") have none.
+  const AUTHORSHIP = /^\s*(\(?[A-Z\u00C0-\u024F][^:;()]*?\b\d{4})([a-z]?)(\)?)/;
+
   function renderRow(row, group) {
     const line = element('div', `row ${row.source}`);
-    line.append(element('span', 'tag', row.source === 'sn' ? 'SN' : 'TW'));
+    line.append(sourceTag(row.source), ' ');
 
     // In a group whose names differ, mark the words the other side lacks.
     const others = group.status === 'differs' ? group[row.source === 'sn' ? 'tw' : 'sn'] : null;
@@ -1221,7 +1257,15 @@
       name.append(otherWords && !otherWords.has(word) ? element('mark', null, word) : word);
     });
 
-    line.append(name, row.rest);
+    line.append(name, copyIcon(row.name, `Copy ${row.name}`));
+
+    const authorship = row.rest.match(AUTHORSHIP);
+    if (authorship) {
+      const withAuthor = `${row.name} ${authorship[1].trim()}${authorship[3]}`;
+      line.append(authorship[0], copyIcon(withAuthor, `Copy ${withAuthor}`), row.rest.slice(authorship[0].length));
+    } else {
+      line.append(row.rest);
+    }
     if (row.label) line.append(element('span', 'label', row.label));
     return line;
   }
@@ -1259,7 +1303,7 @@
       block.append(head);
       for (const row of [...group.tw, ...group.sn]) {
         const line = element('div', `row ${row.source}`);
-        line.append(element('span', 'tag', row.source === 'sn' ? 'SN' : 'TW'));
+        line.append(sourceTag(row.source), ' ');
         // Topics the other side lacks are marked.
         const others = group.status === 'differs' ? (row.source === 'sn' ? group.twTopics : group.snTopics) : null;
         (row.citations || []).forEach((citation, index) => {
