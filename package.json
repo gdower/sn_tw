@@ -1,0 +1,25 @@
+{
+  "name": "sn_tw",
+  "description": "Firefox extension that shows ScaleNet beside TaxonWorks.",
+  "private": true,
+  "scripts": {
+    "lint": "web-ext lint --self-hosted",
+    "build": "web-ext build --overwrite-dest",
+    "sign": "web-ext sign --channel=unlisted"
+  },
+  "devDependencies": {
+    "web-ext": "^8.3.0"
+  },
+  "webExt": {
+    "sourceDir": ".",
+    "artifactsDir": "web-ext-artifacts",
+    "ignoreFiles": [
+      ".github/**",
+      ".gitignore",
+      "package.json",
+      "package-lock.json",
+      "node_modules/**",
+      "web-ext-artifacts/**"
+    ]
+  }
+}

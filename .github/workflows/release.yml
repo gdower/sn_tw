@@ -1,0 +1,91 @@
+name: Release
+
+# Runs when a tag like v0.0.1 is pushed. The tag must match the "version" in
+# manifest.json.
+#
+# Steps: check syntax, lint, sign with Mozilla (unlisted), then create a
+# GitHub Release with the signed .xpi and an updates.json.
+#
+# Updates: the manifest's update_url points at
+# releases/latest/download/updates.json, which GitHub redirects to that file
+# on the newest release, so installed copies find each new version.
+#
+# Repository secrets, from https://addons.mozilla.org/developers/addon/api/key/:
+#   AMO_JWT_ISSUER  JWT issuer
+#   AMO_JWT_SECRET  JWT secret
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install web-ext
+        run: npm install
+
+      - name: Check tag matches manifest version
+        run: |
+          tag="${GITHUB_REF#refs/tags/v}"
+          manifest_version=$(node -p "require('./manifest.json').version")
+          if [ "$tag" != "$manifest_version" ]; then
+            echo "::error::Tag v$tag does not match manifest.json version $manifest_version."
+            exit 1
+          fi
+
+      - name: Check script syntax
+        run: for f in *.js; do node --check "$f"; done
+
+      - name: Lint extension
+        run: npm run lint
+
+      - name: Sign extension (Mozilla unlisted)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: npm run sign
+
+      - name: Locate signed XPI
+        id: xpi
+        run: |
+          xpi=$(ls web-ext-artifacts/*.xpi | head -n1)
+          if [ -z "$xpi" ]; then
+            echo "::error::No signed XPI in web-ext-artifacts/. Check the signing step's log."
+            exit 1
+          fi
+          echo "path=$xpi" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$xpi")" >> "$GITHUB_OUTPUT"
+
+      - name: Generate updates.json
+        run: |
+          EXT_ID=$(node -p "require('./manifest.json').browser_specific_settings.gecko.id") \
+          MIN_VER=$(node -p "require('./manifest.json').browser_specific_settings.gecko.strict_min_version || ''") \
+          VERSION="${GITHUB_REF#refs/tags/v}" \
+          XPI_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ steps.xpi.outputs.name }}" \
+          node -e '
+            const fs = require("fs");
+            const entry = { version: process.env.VERSION, update_link: process.env.XPI_URL };
+            if (process.env.MIN_VER) entry.applications = { gecko: { strict_min_version: process.env.MIN_VER } };
+            const json = { addons: { [process.env.EXT_ID]: { updates: [entry] } } };
+            fs.writeFileSync("web-ext-artifacts/updates.json", JSON.stringify(json, null, 2) + "\n");
+          '
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            "${{ steps.xpi.outputs.path }}" \
+            "web-ext-artifacts/updates.json" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes
