@@ -1,13 +1,15 @@
 // Background tasks for the in-page ScaleNet pane: fetching ScaleNet pages for
-// the compare panel, relaying alignment messages, toggling the pane from the
-// toolbar button, and allowing scalenet.info to be displayed inside a frame.
+// the compare panel, relaying positioning messages, switching the extension
+// on and off from the toolbar button, and allowing scalenet.info to be
+// displayed inside a frame.
 
 const SCALENET_URL = /^https?:\/\/(?:www\.)?scalenet\.info\//;
+const RELAYED = ['align', 'jump', 'align-request', 'cite-request', 'cite-result', 'show-reference'];
 
 browser.runtime.onMessage.addListener((message, sender) => {
-  // Alignment messages pass between the TaxonWorks page and the ScaleNet
+  // Positioning messages pass between the TaxonWorks page and the ScaleNet
   // frame inside it; relay them to every frame of the same tab.
-  if ((message.type === 'align' || message.type === 'align-request') && sender.tab) {
+  if (RELAYED.includes(message.type) && sender.tab) {
     browser.tabs.sendMessage(sender.tab.id, message).catch(() => {});
     return;
   }
@@ -22,9 +24,24 @@ browser.runtime.onMessage.addListener((message, sender) => {
     .catch((error) => ({ error: error.message }));
 });
 
+// The toolbar button switches the whole extension on and off; its icon and
+// tooltip show the current state.
+function showState(enabled) {
+  browser.browserAction.setIcon({ path: enabled ? 'icons/on.svg' : 'icons/off.svg' });
+  browser.browserAction.setTitle({ title: `ScaleNet side-by-side: ${enabled ? 'on' : 'off'} (click to switch)` });
+}
+
 browser.browserAction.onClicked.addListener(() => {
-  browser.storage.local.get({ pane: true }).then(({ pane }) => browser.storage.local.set({ pane: !pane }));
+  browser.storage.local
+    .get({ enabled: true })
+    .then(({ enabled }) => browser.storage.local.set({ enabled: !enabled }));
 });
+
+browser.storage.onChanged.addListener((changes) => {
+  if (changes.enabled) showState(changes.enabled.newValue);
+});
+
+browser.storage.local.get({ enabled: true }).then(({ enabled }) => showState(enabled));
 
 // Lets scalenet.info be displayed in the pane's frame. Firefox only passes a
 // frame's request to this listener when the extension has host permission for
